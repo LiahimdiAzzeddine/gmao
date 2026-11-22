@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { supabase, DemandeData, ExistingDemande, PlanningData, FrequencyType } from '../lib/supabase';
-import {  Wrench, CheckCircle2, AlertTriangle, Trash2, Calendar, Loader2 } from 'lucide-react';
+import { Wrench, CheckCircle2, AlertTriangle, Trash2, Calendar, Loader2, Monitor, LockKeyhole } from 'lucide-react';
 import { RRule, Weekday } from 'rrule';
 import { MaintenanceCalendar } from './Ui/MaintenanceCalendar';
 import { FailureModePicker } from './Ui/FailureModePicker';
@@ -303,30 +303,60 @@ function generateRRule(): string {
 
         <form onSubmit={handleSubmit} className="p-6 space-y-6">
 
-          <div>
-            <label className="block text-sm font-medium text-slate-700 mb-2">
-              Machines
-            </label>
-            <input
-              type="text"
-              value={demandeData.machine_ids.join(', ')}
-              readOnly
-              className="w-full px-4 py-2 border border-slate-300 rounded-lg bg-slate-50 cursor-not-allowed"
-            />
-          </div>
+          <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 sm:p-5">
+            <div className="mb-4 flex items-start justify-between gap-4">
+              <div className="flex items-center gap-3">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-orange-100 text-orange-600">
+                  <Monitor className="h-5 w-5" aria-hidden="true" />
+                </span>
+                <div>
+                  <h3 className="text-sm font-semibold text-slate-800">
+                    {demandeData.machine_ids.length > 1 ? 'Machines concernées' : 'Machine concernée'}
+                  </h3>
+                  <p className="text-xs text-slate-500">
+                    Cette sélection ne peut pas être modifiée.
+                  </p>
+                </div>
+              </div>
+              <LockKeyhole className="mt-1 h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
+            </div>
 
-          {/* Libellé */}
-          <div>
-            <label className="block text-sm font-medium text-slate-700 mb-2">
-              Libellé *
-            </label>
-            <input
-              type="text"
-              value={demandeData.label}
-              onChange={(e) => setDemandeData({ ...demandeData, label: e.target.value })}
-              className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-transparent"
-              required
-            />
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <span className="mb-1.5 block text-xs font-medium uppercase tracking-wide text-slate-500">
+                  Nom de la machine
+                </span>
+                <div className="relative">
+                  <input
+                    type="text"
+                    value={demandeData.label}
+                    readOnly
+                    aria-readonly="true"
+                    className="w-full cursor-not-allowed rounded-lg border border-slate-200 bg-white py-2 pl-3 pr-10 font-medium text-slate-700 shadow-sm"
+                  />
+                  <LockKeyhole
+                    className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+                    aria-hidden="true"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <span className="mb-1.5 block text-xs font-medium uppercase tracking-wide text-slate-500">
+                  {demandeData.machine_ids.length > 1 ? 'Identifiants' : 'Identifiant'}
+                </span>
+                <div className="flex min-h-10 flex-wrap gap-2">
+                  {demandeData.machine_ids.map((machineId) => (
+                    <span
+                      key={machineId}
+                      className="inline-flex max-w-full items-center rounded-lg border border-slate-200 bg-white px-3 py-2 font-mono text-sm font-medium text-slate-700 shadow-sm break-all"
+                    >
+                      {machineId}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            </div>
           </div>
 
           {/* Type d'intervention */}

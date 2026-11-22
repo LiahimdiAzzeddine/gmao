@@ -788,6 +788,7 @@ const OrdresTravail: React.FC<OrdresTravailProps> = ({
                     
                     {ordreState.showStartButton && ordreState.canStart && (
                       <button 
+                        type="button"
                         onClick={() => handleDemarrer(ot.id)}
                         className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-medium text-xs transition-colors"
                       >
@@ -795,6 +796,17 @@ const OrdresTravail: React.FC<OrdresTravailProps> = ({
                         <span>Intervenir</span>
                       </button>
                     )}
+
+                    <button
+                      type="button"
+                      onClick={() => toggleExpand(ot.id)}
+                      aria-expanded={isExpanded}
+                      className="flex-1 flex min-h-9 items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-100 active:bg-slate-200"
+                      title={isExpanded ? 'Réduire' : 'Développer'}
+                    >
+                      <span>{isExpanded ? 'Réduire' : 'Détails'}</span>
+                      {isExpanded ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+                    </button>
                   </div>
 
                   {/* Détails expandables */}
@@ -992,13 +1004,7 @@ const OrdresTravail: React.FC<OrdresTravailProps> = ({
                               </button>
                             )}
 
-                            <button 
-                              onClick={() => toggleExpand(ot.id)}
-                              className="p-2 hover:bg-slate-100 text-slate-600 rounded-lg transition-colors"
-                              title={isExpanded ? "Réduire" : "Développer"}
-                            >
-                              {isExpanded ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
-                            </button>
+                     
                           </div>
                         </td>
                       </tr>
