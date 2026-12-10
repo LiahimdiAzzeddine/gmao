@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { supabase, Machine } from '../lib/supabase';
 import { useAuth } from '../contexts/AuthContext';
 import { Save, Upload, X } from 'lucide-react';
+import { prepareImageForUpload } from '../utils/prepareImageForUpload';
 
 type Props = {
   machine: Machine;
@@ -29,7 +30,8 @@ export default function NewIntervention({ machine, onSuccess }: Props) {
     const uploadedUrls: string[] = [];
 
     try {
-      for (const image of images) {
+      for (const originalImage of images) {
+        const image = await prepareImageForUpload(originalImage);
         const fileExt = image.name.split('.').pop();
         const fileName = `${machine.id}/${folderPrefix}/${Date.now()}-${Math.random().toString(36).substring(7)}.${fileExt}`;
 

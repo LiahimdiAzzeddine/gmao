@@ -15,6 +15,24 @@ import CorrectifModal from '../components/CorrectifModal';
 import DualActionModal from '../components/DualActionModal';
 import PlanActionValidationModal, { PlanActionFormData } from '../components/PlanActionValidationModal';
 import { createInterventionFollowup } from '../services/interventionFollowup';
+import { prepareImageForUpload } from '../utils/prepareImageForUpload';
+
+const GMAO_PHOTOS_PUBLIC_PATH = '/storage/v1/object/public/gmao-photos/';
+
+function isHeicUrl(url: string): boolean {
+  return /\.(heic|heif)(?:$|[?#])/i.test(url);
+}
+
+function getGmaoPhotoStoragePath(url: string): string {
+  const pathname = new URL(url).pathname;
+  const markerIndex = pathname.indexOf(GMAO_PHOTOS_PUBLIC_PATH);
+
+  if (markerIndex === -1) {
+    throw new Error("Cette image n'appartient pas au stockage gmao-photos.");
+  }
+
+  return decodeURIComponent(pathname.slice(markerIndex + GMAO_PHOTOS_PUBLIC_PATH.length));
+}
 
 interface Intervention {
   id: string;
@@ -100,6 +118,8 @@ const InterventionDetails: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [validating, setValidating] = useState(false);
+  const [convertingImages, setConvertingImages] = useState(false);
+  const [imageConversionMessage, setImageConversionMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [showValidationDialog, setShowValidationDialog] = useState(false);
   const [validationAction, setValidationAction] = useState<'validate' | 'invalidate'>('validate');
   
@@ -198,6 +218,97 @@ const InterventionDetails: React.FC = () => {
       setError(err instanceof Error ? err.message : 'Une erreur est survenue');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const convertStoredHeicImages = async () => {
+    if (!intervention || convertingImages) return;
+
+    setConvertingImages(true);
+    setImageConversionMessage(null);
+
+    try {
+      let convertedIndex = 0;
+
+      const convertUrls = async (urls: string[]): Promise<string[]> => {
+        const convertedUrls: string[] = [];
+
+        for (const url of urls) {
+          if (!isHeicUrl(url)) {
+            convertedUrls.push(url);
+            continue;
+          }
+
+          const sourcePath = getGmaoPhotoStoragePath(url);
+          const sourceName = sourcePath.split('/').pop() || `photo-${convertedIndex}.heic`;
+          const { data: sourceBlob, error: downloadError } = await supabase.storage
+            .from('gmao-photos')
+            .download(sourcePath);
+
+          if (downloadError || !sourceBlob) {
+            throw downloadError || new Error(`Impossible de télécharger ${sourceName}.`);
+          }
+
+          const sourceFile = new File([sourceBlob], sourceName, {
+            type: sourceBlob.type || 'image/heic',
+          });
+          const jpegFile = await prepareImageForUpload(sourceFile);
+          const targetPath = sourcePath.replace(/\.(heic|heif)$/i, '')
+            + `-converted-${Date.now()}-${convertedIndex}.jpg`;
+          convertedIndex += 1;
+
+          const { error: uploadError } = await supabase.storage
+            .from('gmao-photos')
+            .upload(targetPath, jpegFile, {
+              cacheControl: '31536000',
+              contentType: 'image/jpeg',
+              upsert: false,
+            });
+
+          if (uploadError) throw uploadError;
+
+          const { data: publicUrlData } = supabase.storage
+            .from('gmao-photos')
+            .getPublicUrl(targetPath);
+
+          convertedUrls.push(publicUrlData.publicUrl);
+        }
+
+        return convertedUrls;
+      };
+
+      const imageAvantUrls = await convertUrls(intervention.image_avant_urls || []);
+      const imageApresUrls = await convertUrls(intervention.image_apres_urls || []);
+
+      const { error: updateError } = await supabase
+        .from('interventions')
+        .update({
+          image_avant_urls: imageAvantUrls,
+          image_apres_urls: imageApresUrls,
+        })
+        .eq('id', intervention.id);
+
+      if (updateError) throw updateError;
+
+      setIntervention({
+        ...intervention,
+        image_avant_urls: imageAvantUrls,
+        image_apres_urls: imageApresUrls,
+      });
+      setImageConversionMessage({
+        type: 'success',
+        text: `${convertedIndex} image${convertedIndex > 1 ? 's' : ''} HEIC convertie${convertedIndex > 1 ? 's' : ''} en JPEG.`,
+      });
+    } catch (conversionError) {
+      console.error('Erreur lors de la conversion des images HEIC:', conversionError);
+      setImageConversionMessage({
+        type: 'error',
+        text: conversionError instanceof Error
+          ? conversionError.message
+          : 'La conversion des images HEIC a échoué.',
+      });
+    } finally {
+      setConvertingImages(false);
     }
   };
 
@@ -732,6 +843,10 @@ const InterventionDetails: React.FC = () => {
   const gammeNom = intervention.ordre_travail.plan?.gamme?.nom
     || intervention.ordre_travail.ot_parent?.plan?.gamme?.nom
     || null;
+  const heicImageCount = [
+    ...(intervention.image_avant_urls || []),
+    ...(intervention.image_apres_urls || []),
+  ].filter(isHeicUrl).length;
 
   return (
     <div className="min-h-screen bg-slate-50 p-6">
@@ -992,10 +1107,36 @@ const InterventionDetails: React.FC = () => {
             {/* Photos */}
             {(intervention.image_avant_urls.length > 0 || intervention.image_apres_urls.length > 0) && (
               <div className="bg-white rounded-xl border border-slate-200 p-6">
-                <h2 className="text-xl font-bold text-slate-800 mb-4 flex items-center gap-2">
-                  <ImageIcon size={24} className="text-slate-700" />
-                  Photos
-                </h2>
+                <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  <h2 className="flex items-center gap-2 text-xl font-bold text-slate-800">
+                    <ImageIcon size={24} className="text-slate-700" />
+                    Photos
+                  </h2>
+                  {!isClientInterventionDetails && heicImageCount > 0 && (
+                    <button
+                      type="button"
+                      onClick={convertStoredHeicImages}
+                      disabled={convertingImages}
+                      className="inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-bold text-white shadow-sm transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
+                    >
+                      {convertingImages
+                        ? <Loader2 size={17} className="animate-spin" />
+                        : <ImageIcon size={17} />}
+                      {convertingImages
+                        ? 'Conversion en cours…'
+                        : `Convertir ${heicImageCount} image${heicImageCount > 1 ? 's' : ''} HEIC`}
+                    </button>
+                  )}
+                </div>
+
+                {imageConversionMessage && (
+                  <div className={`mb-4 rounded-lg border px-4 py-3 text-sm font-medium ${imageConversionMessage.type === 'success'
+                    ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                    : 'border-red-200 bg-red-50 text-red-800'
+                  }`}>
+                    {imageConversionMessage.text}
+                  </div>
+                )}
 
                 {intervention.image_avant_urls.length > 0 && (
                   <div className="mb-6">

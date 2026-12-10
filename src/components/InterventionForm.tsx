@@ -8,6 +8,7 @@ import { StatutIcon } from './StatutIcon';
 
 import { MachineState, ALL_MACHINE_STATES, normalizeMachineState } from '../types/machineState';
 import { StatutEtapeGamme, ALL_STATUTS_ETAPE, getStatutEtapeConfig } from '../types/etapeGamme';
+import { prepareImageForUpload } from '../utils/prepareImageForUpload';
 
 interface EtapeGamme {
   etape_id: string;
@@ -333,7 +334,8 @@ export default function InterventionForm() {
   async function uploadImages(files: File[], folder: string): Promise<string[]> {
     const urls: string[] = [];
 
-    for (const file of files) {
+    for (const originalFile of files) {
+      const file = await prepareImageForUpload(originalFile);
       const fileName = `${Date.now()}-${Math.random().toString(36).substr(2, 9)}-${file.name}`;
       const filePath = `interventions/${folder}/${fileName}`;
 
