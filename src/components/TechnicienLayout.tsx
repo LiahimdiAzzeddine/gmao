@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { Home, LogOut, QrCode, X } from 'lucide-react';
+import { Flashlight, FlashlightOff, Home, LogOut, QrCode, X } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import jsQR from 'jsqr';
 
@@ -33,6 +33,8 @@ export default function TechnicienLayout({ children }: TechnicienLayoutProps) {
   const navigate = useNavigate();
   const location = useLocation();
   const [showScanner, setShowScanner] = useState(false);
+  const [torchSupported, setTorchSupported] = useState(false);
+  const [torchEnabled, setTorchEnabled] = useState(false);
   
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -61,7 +63,14 @@ export default function TechnicienLayout({ children }: TechnicienLayoutProps) {
       if (videoRef.current) {
         videoRef.current.srcObject = stream;
         streamRef.current = stream;
-        videoRef.current.play();
+        const videoTrack = stream.getVideoTracks()[0];
+        const capabilities = typeof videoTrack?.getCapabilities === 'function'
+          ? videoTrack.getCapabilities() as MediaTrackCapabilities & { torch?: boolean }
+          : null;
+
+        setTorchSupported(Boolean(capabilities?.torch));
+        setTorchEnabled(false);
+        await videoRef.current.play();
         startQRScanning();
       }
     } catch (err) {
@@ -80,7 +89,26 @@ export default function TechnicienLayout({ children }: TechnicienLayoutProps) {
       clearInterval(scanIntervalRef.current);
       scanIntervalRef.current = null;
     }
+    setTorchEnabled(false);
+    setTorchSupported(false);
     setShowScanner(false);
+  };
+
+  const toggleTorch = async () => {
+    const videoTrack = streamRef.current?.getVideoTracks()[0];
+    if (!videoTrack || !torchSupported) return;
+
+    const nextState = !torchEnabled;
+
+    try {
+      await videoTrack.applyConstraints({
+        advanced: [{ torch: nextState } as MediaTrackConstraintSet & { torch: boolean }],
+      });
+      setTorchEnabled(nextState);
+    } catch (err) {
+      console.error("Impossible de modifier l'état du flash:", err);
+      alert("Le flash de la caméra n'a pas pu être activé sur cet appareil.");
+    }
   };
 
   const startQRScanning = () => {
@@ -207,8 +235,25 @@ export default function TechnicienLayout({ children }: TechnicienLayoutProps) {
                   </div>
                 </div>
 
-                <div className="bg-gradient-to-t from-black/80 to-transparent p-4 text-center text-white">
+                <div className="flex flex-col items-center gap-3 bg-gradient-to-t from-black/90 to-transparent p-4 text-center text-white">
                   <p className="text-sm font-semibold">Placez le QR code dans le cadre</p>
+                  <button
+                    type="button"
+                    onClick={toggleTorch}
+                    disabled={!torchSupported}
+                    aria-pressed={torchEnabled}
+                    className={`inline-flex min-w-40 items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-bold transition-all ${torchSupported
+                      ? torchEnabled
+                        ? 'bg-amber-400 text-slate-950 shadow-lg shadow-amber-400/30'
+                        : 'bg-white/15 text-white ring-1 ring-white/30 hover:bg-white/25'
+                      : 'cursor-not-allowed bg-white/10 text-white/50 ring-1 ring-white/10'
+                    }`}
+                  >
+                    {torchEnabled ? <FlashlightOff size={18} /> : <Flashlight size={18} />}
+                    {torchSupported
+                      ? torchEnabled ? 'Éteindre le flash' : 'Allumer le flash'
+                      : 'Flash non disponible'}
+                  </button>
                 </div>
               </div>
             </div>

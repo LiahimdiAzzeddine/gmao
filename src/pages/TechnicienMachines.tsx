@@ -588,19 +588,21 @@ export default function TechnicienMachines() {
                       <ClipboardList size={14} className="text-orange-700" />
                       <span>{otCount.total} OT {otCount.total > 1 ? 'actifs' : 'actif'}</span>
                     </div>
-                    <div className="flex flex-wrap gap-1.5">
-                      {otCount.corrective > 0 && (
-                        <span className="rounded-md bg-orange-100 px-2 py-1 text-[11px] font-bold text-orange-700">
-                          {otCount.corrective} {otCount.corrective > 1 ? 'correctifs' : 'correctif'}
-                        </span>
-                      )}
-                      {otCount.preventive > 0 && (
-                        <span className="rounded-md bg-purple-100 px-2 py-1 text-[11px] font-bold text-purple-700">
-                          {otCount.preventive} {otCount.preventive > 1 ? 'préventifs' : 'préventif'}
-                        </span>
-                      )}
+                    <div className="grid grid-cols-2 gap-2">
+                      <div className="rounded-lg border border-orange-200 bg-white px-3 py-2 text-center shadow-sm">
+                        <div className="text-2xl font-black leading-none text-orange-700">{otCount.corrective}</div>
+                        <div className="mt-1 text-[11px] font-extrabold uppercase tracking-wide text-orange-800">
+                          Correctif{otCount.corrective > 1 ? 's' : ''}
+                        </div>
+                      </div>
+                      <div className="rounded-lg border border-purple-200 bg-white px-3 py-2 text-center shadow-sm">
+                        <div className="text-2xl font-black leading-none text-purple-700">{otCount.preventive}</div>
+                        <div className="mt-1 text-[11px] font-extrabold uppercase tracking-wide text-purple-800">
+                          Préventif{otCount.preventive > 1 ? 's' : ''}
+                        </div>
+                      </div>
                       {otCount.curative > 0 && (
-                        <span className="rounded-md bg-rose-100 px-2 py-1 text-[11px] font-bold text-rose-700">
+                        <span className="col-span-2 justify-self-start rounded-md bg-rose-100 px-2 py-1 text-[11px] font-bold text-rose-700">
                           {otCount.curative} {otCount.curative > 1 ? 'curatifs' : 'curatif'}
                         </span>
                       )}
@@ -641,15 +643,17 @@ export default function TechnicienMachines() {
                 </span>
 
                 <span className="flex flex-wrap items-center gap-2 sm:justify-end">
-                  {otCount?.corrective > 0 && (
-                    <span className="rounded-md bg-orange-100 px-2 py-1 text-[11px] font-bold text-orange-700">
-                      {otCount.corrective} {otCount.corrective > 1 ? 'correctifs' : 'correctif'}
-                    </span>
-                  )}
-                  {otCount?.preventive > 0 && (
-                    <span className="rounded-md bg-purple-100 px-2 py-1 text-[11px] font-bold text-purple-700">
-                      {otCount.preventive} {otCount.preventive > 1 ? 'préventifs' : 'préventif'}
-                    </span>
+                  {otCount && (
+                    <>
+                      <span className="inline-flex min-w-[7rem] items-center justify-center gap-1.5 rounded-lg border border-orange-200 bg-orange-50 px-2.5 py-1.5 text-orange-800 shadow-sm">
+                        <strong className="text-lg font-black leading-none">{otCount.corrective}</strong>
+                        <span className="text-[11px] font-extrabold uppercase tracking-wide">Correctif{otCount.corrective > 1 ? 's' : ''}</span>
+                      </span>
+                      <span className="inline-flex min-w-[7rem] items-center justify-center gap-1.5 rounded-lg border border-purple-200 bg-purple-50 px-2.5 py-1.5 text-purple-800 shadow-sm">
+                        <strong className="text-lg font-black leading-none">{otCount.preventive}</strong>
+                        <span className="text-[11px] font-extrabold uppercase tracking-wide">Préventif{otCount.preventive > 1 ? 's' : ''}</span>
+                      </span>
+                    </>
                   )}
                   {otCount?.curative > 0 && (
                     <span className="rounded-md bg-rose-100 px-2 py-1 text-[11px] font-bold text-rose-700">

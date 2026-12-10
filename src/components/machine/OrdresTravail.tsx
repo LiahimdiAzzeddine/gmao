@@ -74,7 +74,7 @@ const OrdresTravail: React.FC<OrdresTravailProps> = ({
   const [expandedOT, setExpandedOT] = useState<string | null>(null);
   // Pour les techniciens, filtrer par défaut sur les OT non clôturés
   const [filtreStatut, setFiltreStatut] = useState<string>(savedFilters.filtreStatut || (profile?.role === 'technicien' ? 'non_cloture' : 'tous'));
-  const [filtreType, setFiltreType] = useState<string>(savedFilters.filtreType || 'tous');
+  const [filtreType, setFiltreType] = useState<string>(profile?.role === 'technicien' ? 'preventif' : (savedFilters.filtreType || 'tous'));
   const [searchTerm, setSearchTerm] = useState<string>(savedFilters.searchTerm || '');
   const [interventions, setInterventions] = useState<Intervention[]>([]);
   const [loadingInterventions, setLoadingInterventions] = useState<boolean>(true);
@@ -85,6 +85,7 @@ const OrdresTravail: React.FC<OrdresTravailProps> = ({
   useEffect(() => {
     if (profile?.role === 'technicien') {
       setFiltreStatut('non_cloture');
+      setFiltreType('preventif');
     }
   }, [profile?.role]);
 
@@ -534,11 +535,14 @@ const OrdresTravail: React.FC<OrdresTravailProps> = ({
     if (profile?.role !== 'technicien') {
       setFiltreStatut('tous');
     }
-    setFiltreType('tous');
+    setFiltreType(profile?.role === 'technicien' ? 'preventif' : 'tous');
     setSearchTerm('');
   };
 
   const filtresActifs = (profile?.role === 'technicien' ? false : filtreStatut !== 'tous') || filtreType !== 'tous' || searchTerm !== '';
+  const filtresReinitialisables = profile?.role === 'technicien'
+    ? searchTerm !== ''
+    : filtresActifs;
 
   return (
     <div className="space-y-6">
@@ -611,10 +615,48 @@ const OrdresTravail: React.FC<OrdresTravailProps> = ({
 
       {/* FILTRES */}
       <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-4 sm:p-6">
+        {profile?.role === 'technicien' && (
+          <div className="mb-5 grid grid-cols-3 overflow-hidden rounded-xl border border-slate-200 bg-slate-100 p-1 shadow-inner" role="group" aria-label="Filtrer les ordres de travail par type">
+            <button
+              type="button"
+              aria-pressed={filtreType === 'preventif'}
+              onClick={() => setFiltreType('preventif')}
+              className={`rounded-lg px-2 py-3 text-xs font-black transition-all sm:text-sm ${filtreType === 'preventif'
+                ? 'bg-purple-600 text-white shadow-md'
+                : 'text-slate-600 hover:bg-white hover:text-purple-700'
+              }`}
+            >
+              Préventif
+            </button>
+            <button
+              type="button"
+              aria-pressed={filtreType === 'correctif'}
+              onClick={() => setFiltreType('correctif')}
+              className={`rounded-lg px-2 py-3 text-xs font-black transition-all sm:text-sm ${filtreType === 'correctif'
+                ? 'bg-orange-600 text-white shadow-md'
+                : 'text-slate-600 hover:bg-white hover:text-orange-700'
+              }`}
+            >
+              Correctif
+            </button>
+            <button
+              type="button"
+              aria-pressed={filtreType === 'curatif'}
+              onClick={() => setFiltreType('curatif')}
+              className={`rounded-lg px-2 py-3 text-xs font-black transition-all sm:text-sm ${filtreType === 'curatif'
+                ? 'bg-rose-600 text-white shadow-md'
+                : 'text-slate-600 hover:bg-white hover:text-rose-700'
+              }`}
+            >
+              Curatif
+            </button>
+          </div>
+        )}
+
         <div className="flex items-center gap-2 mb-4">
           <Filter size={18} className="sm:w-5 sm:h-5 text-slate-600 flex-shrink-0" />
           <h3 className="text-base sm:text-lg font-semibold text-slate-900">Filtres</h3>
-          {filtresActifs && (
+          {filtresReinitialisables && (
             <button
               onClick={resetFiltres}
               className="ml-auto text-xs sm:text-sm text-slate-600 hover:text-slate-900 flex items-center gap-1"
@@ -626,7 +668,7 @@ const OrdresTravail: React.FC<OrdresTravailProps> = ({
           )}
         </div>
 
-        <div className={`grid grid-cols-1 gap-3 sm:gap-4 ${profile?.role === 'technicien' ? 'sm:grid-cols-2' : 'sm:grid-cols-3'}`}>
+        <div className={`grid grid-cols-1 gap-3 sm:gap-4 ${profile?.role === 'technicien' ? '' : 'sm:grid-cols-3'}`}>
           {/* Recherche */}
           <div className="relative sm:col-span-1">
             <Search size={16} className="sm:w-[18px] sm:h-[18px] absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
@@ -658,18 +700,20 @@ const OrdresTravail: React.FC<OrdresTravailProps> = ({
           )}
 
           {/* Filtre Type */}
-          <div>
-            <select
-              value={filtreType}
-              onChange={(e) => setFiltreType(e.target.value)}
-              className="w-full px-3 sm:px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-transparent text-sm"
-            >
-              <option value="tous">Tous les types</option>
-              <option value="preventif">Préventif</option>
-              <option value="correctif">Correctif</option>
-              <option value="curatif">Curatif</option>
-            </select>
-          </div>
+          {profile?.role !== 'technicien' && (
+            <div>
+              <select
+                value={filtreType}
+                onChange={(e) => setFiltreType(e.target.value)}
+                className="w-full px-3 sm:px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-transparent text-sm"
+              >
+                <option value="tous">Tous les types</option>
+                <option value="preventif">Préventif</option>
+                <option value="correctif">Correctif</option>
+                <option value="curatif">Curatif</option>
+              </select>
+            </div>
+          )}
         </div>
 
         {filtresActifs && (
